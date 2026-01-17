@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>منتدى الرياضة السحابي</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo&display=swap" rel="stylesheet">
+<style>
+html, body { width:100%; height:100%; margin:0; padding:0; font-family:'Cairo', sans-serif; background:#f0f8ff; }
+#ad-banner-container { display:flex; justify-content:center; gap:10px; margin:10px; }
+.ad-banner { background:#1e90ff; color:white; padding:15px; font-size:20px; font-weight:bold; text-align:center; flex:1; border-radius:10px; cursor:pointer; transition: transform 0.2s; }
+.ad-banner:hover { transform: scale(1.05); }
+#sections { display:grid; grid-template-columns:repeat(2,1fr); gap:20px; max-width:1000px; margin:20px auto; }
+.section { background:white; padding:40px; border-radius:15px; box-shadow:0 0 10px #888; cursor:pointer; font-size:24px; font-weight:bold; text-align:center; transition: transform 0.2s; }
+.section:hover { background:#e0f0ff; transform: scale(1.05); }
+.form-box { background:white; padding:20px; margin:20px auto; width:350px; border-radius:10px; box-shadow:0 0 5px #888; }
+input, textarea { width:90%; padding:8px; margin:10px 0; border-radius:5px; border:1px solid #ccc; }
+button { padding:10px 20px; border:none; background:#1e90ff; color:white; border-radius:5px; cursor:pointer; }
+button:hover { background:#005fa3; }
+#section-page, #admin-panel { display:none; max-width:1000px; margin:20px auto; text-align:right; }
+.topic { background:#fff; padding:10px; margin:10px 0; border-radius:5px; box-shadow:0 0 3px #888; text-align:right; }
+.reply { margin-left:20px; background:#f9f9f9; padding:5px; border-radius:5px; margin-top:5px; }
+</style>
+</head>
+<body>
+
+<!-- إعلانات -->
+<div id="ad-banner-container">
+  <div class="ad-banner" id="ad1">إعلان 1</div>
+  <div class="ad-banner" id="ad2">إعلان 2</div>
+  <div class="ad-banner" id="ad3">إعلان 3</div>
+</div>
+
+<!-- تسجيل الدخول -->
+<div class="form-box" id="login-box">
+  <h2>تسجيل الدخول</h2>
+  <input type="text" id="login-username" placeholder="اسم المستخدم"><br>
+  <input type="password" id="login-password" placeholder="كلمة المرور"><br>
+  <button onclick="login()">دخول</button>
+  <p id="login-msg" style="color:red;"></p>
+  <p>أو <a href="#" onclick="showRegister()">إنشاء حساب جديد</a></p>
+</div>
+
+<!-- إنشاء حساب -->
+<div class="form-box" id="register-box" style="display:none;">
+  <h2>إنشاء حساب</h2>
+  <input type="text" id="reg-username" placeholder="اسم المستخدم"><br>
+  <input type="password" id="reg-password" placeholder="كلمة المرور"><br>
+  <button onclick="register()">تسجيل</button>
+  <p id="reg-msg" style="color:red;"></p>
+  <p>أو <a href="#" onclick="showLogin()">تسجيل الدخول</a></p>
+</div>
+
+<!-- لوحة الأدمن -->
+<div class="form-box" id="admin-panel">
+  <h2>لوحة الأدمن</h2>
+  <input type="text" id="admin-ad-text" placeholder="نص الإعلان"><br>
+  <input type="text" id="admin-ad-link" placeholder="رابط الإعلان"><br>
+  <select id="admin-ad-num">
+    <option value="ad1">إعلان 1</option>
+    <option value="ad2">إعلان 2</option>
+    <option value="ad3">إعلان 3</option>
+  </select><br>
+  <button onclick="addAd()">تحديث الإعلان</button>
+  <p id="admin-msg" style="color:green;"></p>
+</div>
+
+<!-- الأقسام -->
+<div id="sections">
+  <div class="section" onclick="openSection('الأخبار الرياضية')">قسم 1: الأخبار الرياضية</div>
+  <div class="section" onclick="openSection('كرة القدم')">قسم 2: كرة القدم</div>
+  <div class="section" onclick="openSection('كرة السلة')">قسم 3: كرة السلة</div>
+  <div class="section" onclick="openSection('كرة الطائرة')">قسم 4: كرة الطائرة</div>
+  <div class="section" onclick="openSection('التدريب والتمارين')">قسم 5: التدريب والتمارين</div>
+  <div class="section" onclick="openSection('التغذية والصحة')">قسم 6: التغذية والصحة</div>
+</div>
+
+<!-- صفحة القسم -->
+<div id="section-page">
+  <h2 id="section-title"></h2>
+  <textarea id="new-topic" placeholder="اكتب موضوع جديد هنا"></textarea><br>
+  <button onclick="addTopic()">أضف الموضوع</button>
+  <button onclick="backToSections()">العودة للأقسام</button>
+  <div id="topics-list"></div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-analytics.js"></script>
+
+<script>
+// تهيئة Firebase (مفاتيح حديثة)
+const firebaseConfig = {
+  apiKey: "AIzaSyAalhjH8Xa2bfgkilxODM7xW5oTFVni52o",
+  authDomain: "moqa-1b9d1.firebaseapp.com",
+  projectId: "moqa-1b9d1",
+  storageBucket: "moqa-1b9d1.firebasestorage.app",
+  messagingSenderId: "290830641520",
+  appId: "1:290830641520:web:9bf86e5e775e8f3d4f87b5",
+  measurementId: "G-QTPTBQR670"
+};
+const app = firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const analytics = firebase.analytics();
+
+// مستخدمون افتراضيون
+let currentUser="";
+let currentSection="";
+
+// عرض تسجيل/إنشاء حساب
+function showLogin(){ document.getElementById('login-box').style.display='block'; document.getElementById('register-box').style.display='none'; document.getElementById('sections').style.display='none'; document.getElementById('section-page').style.display='none'; document.getElementById('admin-panel').style.display='none'; }
+function showRegister(){ document.getElementById('login-box').style.display='none'; document.getElementById('register-box').style.display='block'; document.getElementById('sections').style.display='none'; document.getElementById('section-page').style.display='none'; document.getElementById('admin-panel').style.display='none'; }
+
+// تسجيل مستخدم جديد
+function register(){
+  let user=document.getElementById('reg-username').value;
+  let pass=document.getElementById('reg-password').value;
+  if(user && pass){
+    db.collection("users").doc(user).get().then(doc=>{
+      if(doc.exists){ document.getElementById('reg-msg').innerText="اسم المستخدم موجود!"; }
+      else{
+        db.collection("users").doc(user).set({password:pass}).then(()=>{
+          document.getElementById('reg-msg').innerText="تم إنشاء الحساب!";
+          document.getElementById('reg-msg').style.color="green";
+        });
+      }
+    });
+  } else { document.getElementById('reg-msg').innerText="املأ جميع الحقول!"; }
+}
+
+// تسجيل الدخول
+function login(){
+  let user=document.getElementById('login-username').value;
+  let pass=document.getElementById('login-password').value;
+  db.collection("users").doc(user).get().then(doc=>{
+    if(doc.exists && doc.data().password===pass){
+      currentUser=user;
+      document.getElementById('login-msg').innerText="تم تسجيل الدخول!";
+      document.getElementById('login-msg').style.color="green";
+      document.getElementById('login-box').style.display='none';
+      document.getElementById('register-box').style.display='none';
+      document.getElementById('sections').style.display='grid';
+      if(user==="admin"){ document.getElementById('admin-panel').style.display='block'; }
+    } else { document.getElementById('login-msg').innerText="اسم المستخدم أو كلمة المرور خاطئة!"; document.getElementById('login-msg').style.color="red"; }
+  });
+}
+
+// فتح قسم
+function openSection(name){
+  currentSection=name;
+  document.getElementById('sections').style.display='none';
+  document.getElementById('section-page').style.display='block';
+  document.getElementById('section-title').innerText=name;
+  loadTopics();
+}
+
+// العودة للأقسام
+function backToSections(){ document.getElementById('section-page').style.display='none'; document.getElementById('sections').style.display='grid'; }
+
+// إضافة موضوع
+function addTopic(){
+  if(!currentUser){ alert("يجب تسجيل الدخول للكتابة!"); return; }
+  let text=document.getElementById('new-topic').value;
+  if(text){
+    db.collection("sections").doc(currentSection).collection("topics").add({
+      author: currentUser,
+      content: text,
+      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+      replies: []
+    });
+    document.getElementById('new-topic').value='';
+  }
+}
+
+// عرض المواضيع والردود
+function loadTopics(){
+  let list=document.getElementById('topics-list');
+  list.innerHTML='';
+  db.collection("sections").doc(currentSection).collection("topics").orderBy("timestamp").onSnapshot(snapshot=>{
+    list.innerHTML='';
+    snapshot.forEach(doc=>{
+      let data=doc.data();
+      let div=document.createElement('div');
+      div.className='topic';
+      div.innerHTML=`<b>${data.author}</b>: ${data.content}<br>`;
+      data.replies.forEach(reply=>{
+        let r=document.createElement('div');
+        r.className='reply';
+        r.innerHTML=`<b>${reply.author}</b>: ${reply.content}`;
+        div.appendChild(r);
+      });
+      if(currentUser){
+        let textarea=document.createElement('textarea');
+        textarea.placeholder="اكتب رد";
+        textarea.id="reply-"+doc.id;
+        let btn=document.createElement('button');
+        btn.innerText="رد";
+        btn.onclick=function(){ addReply(doc.id, textarea.value); textarea.value=''; };
+        div.appendChild(textarea);
+        div.appendChild(btn);
+      }
+      list.appendChild(div);
+    });
+  });
+}
+
+// إضافة رد
+function addReply(topicId, text){
+  if(!currentUser){ alert("يجب تسجيل الدخول للكتابة!"); return; }
+  if(text){
+    let topicRef=db.collection("sections").doc(currentSection).collection("topics").doc(topicId);
+    topicRef.update({
+      replies: firebase.firestore.FieldValue.arrayUnion({author:currentUser, content:text})
+    });
+  }
+}
+
+// تحديث إعلان
+function addAd(){
+  let adText=document.getElementById('admin-ad-text').value;
+  let adLink=document.getElementById('admin-ad-link').value;
+  let adNum=document.getElementById('admin-ad-num').value;
+  if(adText){
+    let adDiv=document.getElementById(adNum);
+    adDiv.innerText=adText;
+    if(adLink){ adDiv.onclick=()=>window.open(adLink,'_blank'); }
+    document.getElementById('admin-msg').innerText='تم تحديث الإعلان!';
+    document.getElementById('admin-ad-text').value=''; document.getElementById('admin-ad-link').value='';
+  }
+}
+</script>
+
+</body>
+</html>
